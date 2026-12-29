@@ -1603,9 +1603,9 @@
           <div class="resource-row">
             <div
               class="resource-qr"
-              id="repo-qr"
+              id="slides-qr"
               role="img"
-              aria-label="QR code para o repositório do projeto"
+              aria-label="QR code para os slides do projeto"
             ></div>
             <div class="resource-info">
               <h3 style="font-size: 1.15rem; margin-bottom: 0.3rem">
@@ -2593,9 +2593,9 @@ duration_ms=<span style="color: #FFD27A">10000</span></pre>
         }
       })
 
-      if (window.QRCode && LINKS.repo) {
-        new QRCode(document.getElementById('repo-qr'), {
-          text: LINKS.repo,
+      if (window.QRCode && LINKS.slides) {
+        new QRCode(document.getElementById('slides-qr'), {
+          text: LINKS.slides,
           width: 112,
           height: 112,
           colorDark: '#17122E',
