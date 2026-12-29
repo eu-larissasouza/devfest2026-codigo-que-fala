@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard do artigo · Código que fala</title>
+<link rel="shortcut icon" href="img/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17122E;--card:#221B42;--linha:#362C62;--txt:#F4F0FF;--fraco:#ADA3CF;--roxo:#8B5CF6;--azul:#5B78FF;--rosa:#F0509E;--laranja:#F5873B;--verde:#4ADE94}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font-size:24px}h2{margin:0 0 8px;font-size:15px}
+a{color:#c4b5fd}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.card{grid-column:span 12;background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:14px;min-width:0}
+.kpi{grid-column:span 6}.kpi b{display:block;font-size:30px;line-height:1.2}.kpi span,.sub{color:var(--fraco);font-size:12px}
+@media(min-width:800px){.kpi{grid-column:span 3}.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}}
+button,input,select{font:600 13px 'Plus Jakarta Sans',sans-serif;color:var(--txt);background:transparent;border:1px solid var(--linha);border-radius:8px;padding:7px 12px}
+button{cursor:pointer}button.on{background:var(--roxo);border-color:var(--roxo)}
+input[type=text]{width:100%;font-family:'Fira Code',monospace}
+input[type=range]{width:100%;padding:0;accent-color:var(--roxo)}
+.scroll{max-height:240px;overflow:auto;margin-top:8px}
+.log{display:block;width:100%;text-align:left;font:12px/1.6 'Fira Code',monospace;border:0;border-bottom:1px solid var(--linha);border-radius:0;padding:5px 2px;overflow-wrap:anywhere}
+pre{font:12px/1.7 'Fira Code',monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#100c22;border-radius:8px;padding:10px;margin:8px 0 0}
+.rosa{color:var(--rosa)}.laranja{color:var(--laranja)}.verde{color:var(--verde)}.azul{color:#9db0ff}
+svg{width:100%;height:auto;display:block}
+.barra{height:14px;border-radius:7px;margin:4px 0 10px}
+.sinais{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sinais div{background:#100c22;border-radius:8px;padding:8px}.sinais b{font-size:20px;display:block}
+.controles{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.ctrl>span{display:block;font-size:12px;color:var(--fraco);margin-bottom:4px}
+.seg{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--roxo);border-radius:12px}
+.seg button{background:#362C62}.seg button.on{background:var(--roxo)}
+button:hover,select:hover{filter:brightness(1.25);border-color:#c4b5fd}
+button:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+select{cursor:pointer;background:var(--card);border-color:var(--roxo);padding:11px 12px}
+option{background:#221B42;color:#F4F0FF}
+.oculto{opacity:.35}
+header{padding:14px 0;margin-bottom:18px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:8px 0 4px}
+header .sub{font-size:clamp(15px,2vw,18px)}
+header a{font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><a href="index.html">← Voltar ao início da palestra</a><h1>Código que fala · painel do reembolso</h1><span class="sub">Simulação com dados fictícios, roda no navegador</span></div>
+<div class="controles">
+<div class="ctrl"><span>👆 Clique para comparar</span><div class="seg"><button id="antes">Antes</button><button id="depois">Depois</button></div></div>
+<label class="ctrl"><span>▾ Escolha o cenário do dia</span><select id="cen"><option value="normal">Dia normal</option><option value="contrato">Contrato mudou</option><option value="desconhecido">Erro desconhecido</option></select></label>
+</div>
+</header>
+<div class="grid">
+<div class="card kpi"><span>Pedidos (30 min)</span><b id="k1"></b></div>
+<div class="card kpi"><span>Falhas</span><b id="k2" class="laranja"></b></div>
+<div class="card kpi"><span>Alertas disparados</span><b id="k3" class="rosa"></b></div>
+<div class="card kpi"><span>Alertas sem ação possível</span><b id="k4"></b></div>
+
+<section class="card c8"><h2>Falhas por minuto</h2><svg id="graf" viewBox="0 0 600 160" role="img" aria-label="Falhas por minuto"></svg><span class="sub"><span class="laranja">■</span> saldo insuficiente (tratado) · <span class="rosa">■</span> erro desconhecido · ● alerta</span></section>
+<section class="card c4"><h2>Caixa de alertas</h2><div id="alertas" class="scroll"></div></section>
+
+<section class="card c6"><h2>Explorador de logs</h2><input id="busca" type="text" placeholder="Filtrar por request_id"><div id="logs" class="scroll"></div></section>
+<section class="card c6"><h2>Caminho do pedido</h2><span class="sub">Toque em um log para seguir o request_id</span><pre id="trace"></pre></section>
+
+<section class="card c4"><h2>Quatro sinais de ouro</h2><div class="sinais"><div>Latência p95<b id="s1"></b></div><div>Tráfego<b id="s2"></b></div><div>Erros<b id="s3"></b></div><div>Saturação<b id="s4"></b></div></div></section>
+<section class="card c4"><h2>A média esconde a espera</h2><label class="sub">Pedidos lentos (10 s) em cada 100: <b id="lv"></b><input id="lentos" type="range" min="0" max="30" value="10"></label><div>Média <b id="med"></b></div><div class="barra" id="b1" style="background:var(--azul)"></div><div id="bloco95"><div>p95 <b id="p95"></b></div><div class="barra" id="b2" style="background:var(--rosa)"></div></div><p id="leitura" aria-live="polite"></p></section>
+<section class="card c4"><h2>Tempo até resolver</h2><div>Antes: 30 a 60 min</div><div class="barra" style="background:var(--rosa);width:100%"></div><div>Alerta seguinte: 15 min</div><div class="barra" style="background:var(--verde);width:25%"></div><span class="sub">0 a 2 min: monitor dispara<br>7 min: logs mostram o motivo<br>15 min: time resolve, sem hotfix</span></section>
+
+<section class="card c6"><h2>Isso deve alertar?</h2><span class="sub">A pergunta que decide: alguém tem algo para fazer?</span><p id="caso"></p><button id="sim">Alerta</button> <button id="nao">Só log</button> <button id="prox">Próximo caso</button><p id="resp" aria-live="polite"></p></section>
+<section class="card c6"><h2>O mesmo evento, dois logs</h2><pre class="rosa">Erro ao processar reembolso</pre><pre class="verde">level=error step=solicitar_reembolso request_id=a7f3c2 duration_ms=2310 error_type=unknown_error business_rule_handled=false</pre><span class="sub">Pode logar: id do pedido, etapa, código de status. Não logar: CPF, endereço, cartão, token, senha.</span></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),br=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+let depois=false,dados=[];
+function gerar(){const c=$('cen').value;let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ dados=Array.from({length:180},(_,i)=>{const min=Math.floor(i/6),x=r();let f=x<.2?'saldo':null;
+  if(min>=18&&c!=='normal'&&r()<(c==='contrato'?.5:.25))f=c==='contrato'?'contrato':'desconhecido';
+  return{id:Math.floor(r()*16777215).toString(16).padStart(6,'0'),min,f,ms:f&&f!=='saldo'?2000+Math.floor(r()*1500):150+Math.floor(r()*300)}})}
+const desc=p=>p.f==='contrato'||p.f==='desconhecido',alerta=p=>p.f&&(!depois||desc(p));
+function linha(p){if(!p.f)return['azul',`level=info request_id=${p.id} duration_ms=${p.ms}`];
+ if(!depois)return['rosa',`request_id=${p.id} Erro ao processar reembolso`];
+ return p.f==='saldo'?['laranja',`level=warn request_id=${p.id} step=validar_saldo error_type=insufficient_balance business_rule_handled=true`]
+ :['rosa',`level=error request_id=${p.id} step=solicitar_reembolso error_type=unknown_error business_rule_handled=false`]}
+function logs(){const q=$('busca').value.trim();$('logs').textContent='';
+ dados.filter(p=>p.id.includes(q)).slice(-80).reverse().forEach(p=>{const[c,t]=linha(p),b=document.createElement('button');b.className='log '+c;b.textContent=t;b.onclick=()=>trace(p);$('logs').append(b)});
+ if(!$('logs').children.length)$('logs').textContent='Nenhum log com esse request_id.'}
+function trace(p){const id=depois?`request_id=${p.id} `:'';
+ const fim=p.f==='saldo'?'mostrou a mensagem de saldo insuficiente':p.f==='contrato'?'não reconheceu a resposta: tela genérica':p.f?'mostrou tela de erro':'mostrou sucesso';
+ const meio=p.f==='saldo'?'regra de saldo aplicada':p.f==='contrato'?'respondeu com o contrato novo':p.f?'falha não mapeada':'reembolso solicitado';
+ $('trace').textContent=depois?`${id}service=frontend  pedido recebido\n${id}service=backend   ${meio}\n${id}service=middleend ${fim}\n\nduração total: ${p.ms} ms`:'Sem um id comum entre os serviços, não dá para juntar a história deste pedido.'}
+function render(){$('antes').classList.toggle('on',!depois);$('depois').classList.toggle('on',depois);
+ const f=dados.filter(p=>p.f),a=dados.filter(alerta);
+ $('k1').textContent=dados.length;$('k2').textContent=f.length;$('k3').textContent=a.length;$('k4').textContent=a.filter(p=>p.f==='saldo').length;
+ let g='';for(let m=0;m<30;m++){const d=f.filter(p=>p.min===m),s=d.filter(p=>p.f==='saldo').length,u=d.length-s,x=m*20+3;
+  g+=`<rect x="${x}" y="${150-s*22}" width="14" height="${s*22}" fill="#F5873B"/><rect x="${x}" y="${150-(s+u)*22}" width="14" height="${u*22}" fill="#F0509E"/>`;
+  if(d.some(alerta))g+=`<circle cx="${x+7}" cy="8" r="4" fill="#fff"/>`}
+ $('graf').innerHTML=g+'<line x1="0" x2="600" y1="151" y2="151" stroke="#362C62"/>';
+ $('alertas').innerHTML=a.slice(-30).reverse().map(p=>`<div class="log ${p.f==='saldo'?'laranja':'rosa'}">min ${p.min} · ${!depois?'falha no reembolso':'erro desconhecido · '+p.id}</div>`).join('')||'<span class="verde">Nada que peça ação.</span>';
+ const t=dados.map(p=>p.ms).sort((x,y)=>x-y);$('s1').textContent=t[Math.ceil(t.length*.95)-1]+' ms';$('s2').textContent=br(dados.length/30)+'/min';$('s3').textContent=br(f.length/dados.length*100)+'%';$('s4').textContent=$('cen').value==='normal'?'41%':'58%';
+ logs();trace(f[f.length-1]||dados[0]);media()}
+function media(){const n=+$('lentos').value,m=(n*10+(100-n)*.2)/100,p=n>5?10:.2;$('lv').textContent=n;$('med').textContent=br(m)+' s';$('p95').textContent=br(p)+' s';$('b1').style.width=m*10+'%';$('b2').style.width=depois?p*10+'%':'0';if(!depois)$('p95').textContent='não medido';$('bloco95').classList.toggle('oculto',!depois);
+ $('leitura').textContent=!depois?'Antes: só a média. '+br(m)+' s parece aceitável, e ninguém vê quem está esperando.':n>5?'Depois: o p95 mostra que há gente esperando 10 s.':n?'Depois: tão poucos lentos ficam fora do p95. Vale olhar o p99.':'Depois: todos os pedidos estão rápidos.';
+ $('leitura').className=depois?'verde':'laranja'}
+const casos=[['Saldo insuficiente, com a mensagem certa na tela.',false,'Regra conhecida e tratada. Não há o que fazer: fica no log.'],
+['Erro desconhecido ao solicitar o reembolso.',true,'Ninguém sabe o que é. Alguém precisa investigar.'],
+['Saldo insuficiente, mas o cliente vê uma tela genérica.',true,'A regra é conhecida, só que o sistema deixou de tratá-la. Há o que corrigir.'],
+['Exemplo hipotético: regra conhecida que exige que o time libere algo manualmente.',true,'Ser conhecida não basta para silenciar. Há uma ação concreta.'],
+['CPU em 85%, sem pedidos falhando nem lentidão.',false,'É uma causa possível, sem sintoma. Acompanhe no painel.']];
+let n=0;const caso=()=>{$('caso').textContent=casos[n][0];$('resp').textContent=''};
+const responder=v=>{const c=casos[n];$('resp').className=v===c[1]?'verde':'rosa';$('resp').textContent=(v===c[1]?'Isso! ':'Ainda não. ')+c[2]};
+$('sim').onclick=()=>responder(true);$('nao').onclick=()=>responder(false);$('prox').onclick=()=>{n=(n+1)%casos.length;caso()};
+$('antes').onclick=()=>{depois=false;render()};$('depois').onclick=()=>{depois=true;render()};$('cen').onchange=()=>{$('busca').value='';gerar();render()};
+$('busca').oninput=logs;$('lentos').oninput=media;
+gerar();render();caso();
+</script>
+</body>
+</html>
